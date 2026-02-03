@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Server Monitoring Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --primary-color: #38bdf8;
+            --accent-color: #818cf8;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 2rem; }
+        .container { width: 100%; max-width: 1000px; }
+        header { margin-bottom: 3rem; text-align: center; }
+        h1 { font-size: 2.5rem; font-weight: 700; background: linear-gradient(to right, var(--primary-color), var(--accent-color)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.5rem; }
+        .status-badge { display: inline-flex; align-items: center; padding: 0.25rem 0.75rem; border-radius: 9999px; background: rgba(34, 197, 94, 0.1); color: var(--success); font-size: 0.875rem; font-weight: 600; border: 1px solid rgba(34, 197, 94, 0.2); }
+        .status-dot { width: 8px; height: 8px; background-color: var(--success); border-radius: 50%; margin-right: 0.5rem; box-shadow: 0 0 8px var(--success); animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+        .card { background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 1.5rem; padding: 1.5rem; transition: transform 0.3s ease, box-shadow 0.3s ease; }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3); border-color: rgba(56, 189, 248, 0.3); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+        .card-title { color: var(--text-dim); font-size: 0.875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+        .card-value { font-size: 2rem; font-weight: 700; }
+        .progress-container { height: 8px; background: rgba(255, 255, 255, 0.05); border-radius: 4px; overflow: hidden; margin-top: 1rem; }
+        .progress-bar { height: 100%; background: linear-gradient(to right, var(--primary-color), var(--accent-color)); width: 0%; transition: width 1s cubic-bezier(0.4, 0, 0.2, 1); }
+        .info-section { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1rem; }
+        .info-item { background: rgba(255, 255, 255, 0.03); padding: 1rem; border-radius: 1rem; border: 1px solid rgba(255, 255, 255, 0.05); }
+        .info-label { display: block; color: var(--text-dim); font-size: 0.75rem; margin-bottom: 0.25rem; }
+        .info-value { font-weight: 600; font-size: 0.9rem; }
+        footer { margin-top: auto; padding: 2rem; color: var(--text-dim); font-size: 0.875rem; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="status-badge"><div class="status-dot"></div>System Operational</div>
+            <h1>Server Monitor</h1>
+            <p style="color: var(--text-dim)">Real-time Performance & System Statistics</p>
+        </header>
+        <div class="grid">
+            <div class="card">
+                <div class="card-header"><span class="card-title">CPU Load (1m)</span></div>
+                <div class="card-value" id="cpu-value">0.00</div>
+                <div class="progress-container"><div class="progress-bar" id="cpu-bar"></div></div>
+            </div>
+            <div class="card">
+                <div class="card-header"><span class="card-title">Memory Usage</span></div>
+                <div class="card-value" id="mem-value">0%</div>
+                <div class="progress-container"><div class="progress-bar" id="mem-bar"></div></div>
+            </div>
+            <div class="card">
+                <div class="card-header"><span class="card-title">Disk Usage</span></div>
+                <div class="card-value" id="disk-value">0%</div>
+                <div class="progress-container"><div class="progress-bar" id="disk-bar"></div></div>
+            </div>
+        </div>
+        <div class="info-section">
+            <div class="info-item"><span class="info-label">Hostname</span><span class="info-value" id="hostname">-</span></div>
+            <div class="info-item"><span class="info-label">Uptime</span><span class="info-value" id="uptime">-</span></div>
+            <div class="info-item"><span class="info-label">OS Info</span><span class="info-value" id="os-info">-</span></div>
+            <div class="info-item"><span class="info-label">Last Updated</span><span class="info-value" id="last-updated">-</span></div>
+        </div>
+        <footer>© 2024 AWS Server Dashboard • Auto-refreshing every 5s</footer>
+    </div>
+    <script>
+        async function updateStats() {
+            try {
+                const response = await fetch('api.php');
+                const result = await response.json();
+                if (result.status === 'success') {
+                    const data = result.data;
+                    document.getElementById('cpu-value').innerText = data.cpu.toFixed(2);
+                    const cpuPercent = Math.min((data.cpu / 2) * 100, 100);
+                    document.getElementById('cpu-bar').style.width = cpuPercent + '%';
+                    document.getElementById('mem-value').innerText = data.memory + '%';
+                    document.getElementById('mem-bar').style.width = data.memory + '%';
+                    document.getElementById('disk-value').innerText = data.disk + '%';
+                    document.getElementById('disk-bar').style.width = data.disk + '%';
+                    document.getElementById('hostname').innerText = data.hostname;
+                    document.getElementById('uptime').innerText = data.uptime;
+                    document.getElementById('os-info').innerText = data.os;
+                    document.getElementById('last-updated').innerText = data.server_time.split(' ')[1];
+                }
+            } catch (error) { console.error('Failed to fetch stats:', error); }
+        }
+        updateStats();
+        setInterval(updateStats, 5000);
+    </script>
+</body>
+</html>
